@@ -1,0 +1,22 @@
+name: Cyclones copy (GDACS)
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/gdacs_mirror.mjs
+      - name: Save if it changed
+        run: |
+          git add -A gdacs
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name="metocean-bot" -c user.email="actions@github.com" commit -qm "Cyclones copy $(date -u +%FT%H:%MZ)"
+          git push -q

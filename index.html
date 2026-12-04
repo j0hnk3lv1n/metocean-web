@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Metocean</title>
+    <meta name="description" content="Wind, waves, current and tide forecast for offshore operations." />
+    <meta name="theme-color" content="#0e1822" />
+    <!-- instalable: en iPhone, Safari → Compartir → «Añadir a pantalla de inicio» -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Metocean" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <style id="expo-reset">
+      html, body { height: 100%; background: #0e1822; }
+      body { overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+             -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+  <link rel="icon" href="/metocean-web/favicon.ico"/></head>
+  <body>
+    <noscript>You need to enable JavaScript to run Metocean.</noscript>
+    <div id="root"></div>
+    <script>
+      if ("serviceWorker" in navigator) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    </script>
+  <script src="/metocean-web/_expo/static/js/web/index-0cb3d22e13531d4babfea2c3108bee2e.js" defer></script>
+</body>
+</html>
