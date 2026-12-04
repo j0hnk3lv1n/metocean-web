@@ -1,8 +1,8 @@
 /* Metocean web: guarda la app (página, código, mareas EOT20, iconos) para abrir sin conexión.
    Los datos del pronóstico no pasan por aquí: la app guarda el último por su cuenta. */
-const VERSION = "4719bd28f42b";
+const VERSION = "89abd20f319d";
 const CACHE = "metocean-" + VERSION;
-const CORE = ["./","_expo/static/js/web/index-e3aaa4ed639e4730bf60ad845619c7b4.js","apple-touch-icon.png","eot20.bin","favicon.ico","icon-192.png","icon-512.png","index.html","manifest.webmanifest"];
+const CORE = ["./","_expo/static/js/web/index-34b3c1d19925502aaec500b21a414b81.js","apple-touch-icon.png","eot20.bin","favicon.ico","icon-192.png","icon-512.png","index.html","manifest.webmanifest"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
