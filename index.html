@@ -30,7 +30,9 @@
       if ("serviceWorker" in navigator) {
         addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
       }
+      // (Android: el permiso de «instalar» llega una sola vez y puede llegar antes que la app; se guarda para el aviso)
+      addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__moInstall = e; dispatchEvent(new Event("mo-install")); });
     </script>
-  <script src="/metocean-web/_expo/static/js/web/index-0da4b5ecbe7402978f3befe37fe2acc6.js" defer></script>
+  <script src="/metocean-web/_expo/static/js/web/index-fc71fc6914edf366f9a0fe427e5a646a.js" defer></script>
 </body>
 </html>
