@@ -18,6 +18,9 @@
       body { overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
              -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* letras de los gráficos (SVG) con la misma fuente que el resto, como en el teléfono (si no, el navegador usa
+         una con serifa) */
+      svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
     </style>
   <link rel="icon" href="/metocean-web/favicon.ico"/></head>
   <body>
