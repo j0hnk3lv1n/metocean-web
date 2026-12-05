@@ -1,5 +1,5 @@
 // Copia de los ciclones de GDACS junto a la página web (su servidor no deja que una página los lea directamente).
-// Mismo pedido que hace la app (últimos 10 días) + la geometría de cada uno. Escribe gdacs/list.json y gdacs/geom/*.json.
+// Mismo pedido que hace la app (últimos 10 días) + la geometría de cada uno. Escribe gdacs/list.json, gdacs/geom/*.json y el detalle de cada aviso (gdacs/detail, gdacs/episode).
 import fs from "node:fs";
 const API = "https://www.gdacs.org/gdacsapi/api";
 const ymd = (t) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -18,6 +18,13 @@ for (const f of list.features || []) {
   try { fs.writeFileSync(`gdacs/geom/${name}`, JSON.stringify(await get(u))); p.url.geometry = `gdacs/geom/${name}`; }
   // (sin geometría: se marca, para que la app diga «no se pudo bajar su trayectoria» y no «sin pronóstico»)
   catch (e) { console.log("geometry failed", u, String(e)); p.url.geometry = null; p.url.geometryFailed = true; }
+  // detalle del aviso (intensidad de cada boletín del centro regional: viento medio, rachas…): para mostrar el viento
+  // oficial y no el titular de GDACS, que a veces no cuadra. Si falla, la app sigue con la categoría de la trayectoria.
+  for (const [k, url] of [["detail", p.url?.details], ["episode", `${API}/events/getepisodedata?eventtype=TC&eventid=${p.eventid}&episodeid=${p.episodeid}`]]) {
+    if (!url) continue;
+    try { fs.mkdirSync(`gdacs/${k}`, { recursive: true }); fs.writeFileSync(`gdacs/${k}/${name}`, JSON.stringify(await get(url))); p.url[k] = `gdacs/${k}/${name}`; }
+    catch (e) { console.log(k, "failed", url, String(e)); }
+  }
 }
 fs.writeFileSync("gdacs/list.json", JSON.stringify({ ...list, mirrored: new Date().toISOString() }));
 console.log(`gdacs: ${(list.features || []).length} storms`);
