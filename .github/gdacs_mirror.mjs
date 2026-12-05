@@ -1,5 +1,5 @@
 // Copia de los ciclones de GDACS junto a la página web (su servidor no deja que una página los lea directamente).
-// Mismo pedido que hace la app (últimos 10 días) + la geometría de cada uno. Escribe gdacs/list.json, gdacs/geom/*.json y el detalle de cada aviso (gdacs/detail, gdacs/episode).
+// Mismo pedido que hace la app (últimos 10 días) + la geometría de cada uno. Escribe gdacs/list.json, gdacs/geom/*.json y la «timeline» de cada aviso (gdacs/timeline: intensidad de cada boletín).
 import fs from "node:fs";
 const API = "https://www.gdacs.org/gdacsapi/api";
 const ymd = (t) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -20,11 +20,20 @@ for (const f of list.features || []) {
   catch (e) { console.log("geometry failed", u, String(e)); p.url.geometry = null; p.url.geometryFailed = true; }
   // detalle del aviso (intensidad de cada boletín del centro regional: viento medio, rachas…): para mostrar el viento
   // oficial y no el titular de GDACS, que a veces no cuadra. Si falla, la app sigue con la categoría de la trayectoria.
-  for (const [k, url] of [["detail", p.url?.details], ["episode", `${API}/events/getepisodedata?eventtype=TC&eventid=${p.eventid}&episodeid=${p.episodeid}`]]) {
-    if (!url) continue;
-    try { fs.mkdirSync(`gdacs/${k}`, { recursive: true }); fs.writeFileSync(`gdacs/${k}/${name}`, JSON.stringify(await get(url))); p.url[k] = `gdacs/${k}/${name}`; }
-    catch (e) { console.log(k, "failed", url, String(e)); }
-  }
+  // (el detalle del episodio lleva el enlace a su «timeline»: la trayectoria con la intensidad de cada boletín)
+  try {
+    const det = await get(`${API}/events/getepisodedata?eventtype=TC&eventid=${p.eventid}&episodeid=${p.episodeid}`);
+    const tl = (det?.properties?.impacts || []).map((x) => x?.resource?.timeline).find(Boolean);
+    if (tl) {
+      const r = await fetch(tl, { signal: AbortSignal.timeout(30_000) });
+      if (!r.ok) throw new Error(`${r.status} ${tl}`);
+      const txt = await r.text();
+      fs.mkdirSync("gdacs/timeline", { recursive: true });
+      const ext = txt.trim().startsWith("{") || txt.trim().startsWith("[") ? "json" : "xml";
+      fs.writeFileSync(`gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.${ext}`, txt);
+      p.url.timeline = `gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.${ext}`;
+    }
+  } catch (e) { console.log("timeline failed", p.eventid, String(e)); }
 }
 fs.writeFileSync("gdacs/list.json", JSON.stringify({ ...list, mirrored: new Date().toISOString() }));
 console.log(`gdacs: ${(list.features || []).length} storms`);
