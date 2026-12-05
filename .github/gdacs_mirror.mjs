@@ -27,11 +27,13 @@ for (const f of list.features || []) {
     if (tl) {
       const r = await fetch(tl, { signal: AbortSignal.timeout(30_000) });
       if (!r.ok) throw new Error(`${r.status} ${tl}`);
-      const txt = await r.text();
+      // (solo lo que usa la app: hora, posición, viento, rachas, presión y categoría de cada boletín; el original
+      // pesa ~400 kB por los contornos de viento)
+      const keep = ["advisory_datetime", "actual", "current", "latitude", "longitude", "wind_speed", "wind_gusts", "pressure", "storm_status"];
+      const items = ((await r.json())?.channel?.item || []).map((it) => Object.fromEntries(keep.map((k) => [k, it[k]])));
       fs.mkdirSync("gdacs/timeline", { recursive: true });
-      const ext = txt.trim().startsWith("{") || txt.trim().startsWith("[") ? "json" : "xml";
-      fs.writeFileSync(`gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.${ext}`, txt);
-      p.url.timeline = `gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.${ext}`;
+      fs.writeFileSync(`gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.json`, JSON.stringify({ channel: { item: items } }));
+      p.url.timeline = `gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.json`;
     }
   } catch (e) { console.log("timeline failed", p.eventid, String(e)); }
 }
