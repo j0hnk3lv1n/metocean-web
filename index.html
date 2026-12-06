@@ -34,9 +34,17 @@
       if ("serviceWorker" in navigator) {
         addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
       }
+      // (iPhone, app añadida a la pantalla de inicio: al girar, iOS cambia el tamaño de la ventana después de avisar del
+      // giro, o deja la página desplazada: la app se quedaba con las medidas viejas y los toques no caían donde se ve.
+      // Tras girar se vuelve arriba y se avisa otra vez del tamaño, varias veces, hasta que iOS termina)
+      addEventListener("orientationchange", function () {
+        [60, 250, 600, 1200].forEach(function (ms) {
+          setTimeout(function () { scrollTo(0, 0); document.body.scrollTop = 0; dispatchEvent(new Event("resize")); }, ms);
+        });
+      });
       // (Android: el permiso de «instalar» llega una sola vez y puede llegar antes que la app; se guarda para el aviso)
       addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__moInstall = e; dispatchEvent(new Event("mo-install")); });
     </script>
-  <script src="/metocean-web/_expo/static/js/web/index-3224b198897a117a0b99eb401e444603.js" defer></script>
+  <script src="/metocean-web/_expo/static/js/web/index-5589758f3e89d7f68a785534935055d1.js" defer></script>
 </body>
 </html>
