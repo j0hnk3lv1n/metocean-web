@@ -16,33 +16,62 @@ for (let i = 0; i < 3 && !list; i++) {
   catch (e) { console.log(`list attempt ${i + 1} failed:`, String(e)); if (i < 2) await new Promise((r) => setTimeout(r, 20_000)); }
 }
 if (!list) { console.log("::warning::GDACS did not answer; the previous copy stays"); process.exit(0); }
-fs.rmSync("gdacs", { recursive: true, force: true });
-fs.mkdirSync("gdacs/geom", { recursive: true });
-for (const f of list.features || []) {
-  const p = f.properties || {}, u = p.url?.geometry;
-  if (!u) continue;
-  const name = `${p.eventid}-${p.episodeid ?? 0}.json`;
-  try { fs.writeFileSync(`gdacs/geom/${name}`, JSON.stringify(await get(u))); p.url.geometry = `gdacs/geom/${name}`; }
-  // (sin geometría: se marca, para que la app diga «no se pudo bajar su trayectoria» y no «sin pronóstico»)
-  catch (e) { console.log("geometry failed", u, String(e)); p.url.geometry = null; p.url.geometryFailed = true; }
-  // detalle del aviso (intensidad de cada boletín del centro regional: viento medio, rachas…): para mostrar el viento
-  // oficial y no el titular de GDACS, que a veces no cuadra. Si falla, la app sigue con la categoría de la trayectoria.
-  // (el detalle del episodio lleva el enlace a su «timeline»: la trayectoria con la intensidad de cada boletín)
+// Trayectorias y boletines: cada ciclón a la vez, con dos intentos. Si GDACS no responde a tiempo (pasa a menudo
+// desde los equipos de GitHub), se conserva la copia anterior de ESE ciclón (la del mismo episodio o, si no, la más
+// reciente del mismo ciclón): antes se borraba todo al empezar y, con un fallo, el mapa se quedaba sin trayectorias.
+const old = (dir, eventid, episodeid) => {
   try {
-    const det = await get(`${API}/events/getepisodedata?eventtype=TC&eventid=${p.eventid}&episodeid=${p.episodeid}`);
-    const tl = (det?.properties?.impacts || []).map((x) => x?.resource?.timeline).find(Boolean);
-    if (tl) {
-      const r = await fetch(tl, { signal: AbortSignal.timeout(30_000) });
+    const fs0 = fs.readdirSync(`gdacs/${dir}`).filter((f) => f.startsWith(`${eventid}-`));
+    const same = fs0.find((f) => f === `${eventid}-${episodeid ?? 0}.json`);
+    const best = same ?? fs0.sort((x, y) => Number(y.split("-")[1].split(".")[0]) - Number(x.split("-")[1].split(".")[0]))[0];
+    return best ? { name: best, body: fs.readFileSync(`gdacs/${dir}/${best}`, "utf8") } : null;
+  } catch { return null; }
+};
+const twice = async (f) => { try { return await f(); } catch (e) { await new Promise((r) => setTimeout(r, 8000)); return f(); } };
+const out = { geom: new Map(), timeline: new Map() };
+await Promise.all((list.features || []).map(async (f) => {
+  const p = f.properties || {};
+  if (!p.url) p.url = {};
+  const name = `${p.eventid}-${p.episodeid ?? 0}.json`;
+  const u = p.url.geometry;
+  if (u) {
+    try { out.geom.set(name, JSON.stringify(await twice(() => get(u)))); p.url.geometry = `gdacs/geom/${name}`; }
+    catch (e) {
+      const o = old("geom", p.eventid, p.episodeid);
+      console.log("geometry failed", u, String(e), o ? `→ keeping ${o.name}` : "→ none kept");
+      // (sin geometría nueva ni anterior: se marca, para que la app diga «no se pudo bajar su trayectoria»)
+      if (o) { out.geom.set(o.name, o.body); p.url.geometry = `gdacs/geom/${o.name}`; p.url.geometryStale = true; }
+      else { p.url.geometry = null; p.url.geometryFailed = true; }
+    }
+  }
+  // detalle del aviso (intensidad de cada boletín del centro regional: viento medio, rachas…): para mostrar el viento
+  // oficial y no el titular de GDACS, que a veces no cuadra. Si falla, la anterior o la categoría de la trayectoria.
+  try {
+    const tlName = await twice(async () => {
+      const det = await get(`${API}/events/getepisodedata?eventtype=TC&eventid=${p.eventid}&episodeid=${p.episodeid}`);
+      const tl = (det?.properties?.impacts || []).map((x) => x?.resource?.timeline).find(Boolean);
+      if (!tl) return null;
+      const r = await fetch(tl, { signal: AbortSignal.timeout(45_000) });
       if (!r.ok) throw new Error(`${r.status} ${tl}`);
       // (solo lo que usa la app: hora, posición, viento, rachas, presión y categoría de cada boletín; el original
       // pesa ~400 kB por los contornos de viento)
       const keep = ["advisory_datetime", "actual", "current", "latitude", "longitude", "wind_speed", "wind_gusts", "pressure", "storm_status"];
       const items = ((await r.json())?.channel?.item || []).map((it) => Object.fromEntries(keep.map((k) => [k, it[k]])));
-      fs.mkdirSync("gdacs/timeline", { recursive: true });
-      fs.writeFileSync(`gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.json`, JSON.stringify({ channel: { item: items } }));
-      p.url.timeline = `gdacs/timeline/${p.eventid}-${p.episodeid ?? 0}.json`;
-    }
-  } catch (e) { console.log("timeline failed", p.eventid, String(e)); }
-}
+      out.timeline.set(name, JSON.stringify({ channel: { item: items } }));
+      return name;
+    });
+    if (tlName) p.url.timeline = `gdacs/timeline/${tlName}`;
+  } catch (e) {
+    const o = old("timeline", p.eventid, p.episodeid);
+    console.log("timeline failed", p.eventid, String(e), o ? `→ keeping ${o.name}` : "→ none kept");
+    if (o) { out.timeline.set(o.name, o.body); p.url.timeline = `gdacs/timeline/${o.name}`; }
+  }
+}));
+// (ahora sí: la copia nueva sustituye a la anterior, con lo bajado y lo conservado)
+fs.rmSync("gdacs", { recursive: true, force: true });
+fs.mkdirSync("gdacs/geom", { recursive: true });
+fs.mkdirSync("gdacs/timeline", { recursive: true });
+for (const [n, b] of out.geom) fs.writeFileSync(`gdacs/geom/${n}`, b);
+for (const [n, b] of out.timeline) fs.writeFileSync(`gdacs/timeline/${n}`, b);
 fs.writeFileSync("gdacs/list.json", JSON.stringify({ ...list, mirrored: new Date().toISOString() }));
 console.log(`gdacs: ${(list.features || []).length} storms`);
