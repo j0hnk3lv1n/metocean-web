@@ -1,8 +1,8 @@
 /* Metocean web: guarda la app (página, código, mareas EOT20, iconos) para abrir sin conexión.
    Los datos del pronóstico no pasan por aquí: la app guarda el último por su cuenta. */
-const VERSION = "172d1c375128";
+const VERSION = "433c72cb4ceb";
 const CACHE = "metocean-" + VERSION;
-const CORE = ["./","_expo/static/js/web/index-9c2559907938faed1b553da48ef756f9.js","apple-touch-icon.png","eot20.bin","favicon.ico","icon-192.png","icon-512.png","index.html","manifest.webmanifest"];
+const CORE = ["./","_expo/static/js/web/index-a5220e97fd3bacaf564edf59108e7066.js","apple-touch-icon.png","eot20.bin","favicon.ico","icon-192.png","icon-512.png","index.html","manifest.webmanifest"];
 // (primero la app; las mareas EOT20 —15,8 MB— aparte y sin bloquear: si fallan con una conexión mala, la app queda
 // guardada igual y EOT20 se guarda la primera vez que la app la pida)
 const BIG = (f) => /eot20\.bin$/.test(f);
