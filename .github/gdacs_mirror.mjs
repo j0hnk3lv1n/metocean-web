@@ -7,8 +7,15 @@ const now = Date.now() / 1000;
 const q = new URLSearchParams({ eventlist: "TC", fromDate: ymd(now - 10 * 86400), toDate: ymd(now + 86400), alertlevel: "Green;Orange;Red" });
 // (como mucho 30 s por petición: una respuesta colgada no debe dejar la copia sin renovar; si falla la lista, la copia
 // anterior se queda como está, porque solo se borra después de tenerla)
-const get = async (u) => { const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) }); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); };
-const list = await get(`${API}/events/geteventlist/SEARCH?${q}`);
+const get = async (u) => { const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(45_000) }); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); };
+// (GDACS a veces no responde a tiempo: tres intentos espaciados; si ninguno llega, la copia anterior se queda y el
+// trabajo termina bien —sin correo de fallo—; la app ya dice la antigüedad de la copia)
+let list = null;
+for (let i = 0; i < 3 && !list; i++) {
+  try { list = await get(`${API}/events/geteventlist/SEARCH?${q}`); }
+  catch (e) { console.log(`list attempt ${i + 1} failed:`, String(e)); if (i < 2) await new Promise((r) => setTimeout(r, 20_000)); }
+}
+if (!list) { console.log("::warning::GDACS did not answer; the previous copy stays"); process.exit(0); }
 fs.rmSync("gdacs", { recursive: true, force: true });
 fs.mkdirSync("gdacs/geom", { recursive: true });
 for (const f of list.features || []) {
