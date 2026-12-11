@@ -20,7 +20,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;          // pronóstico, mapas: directo
   if (url.pathname.includes("/gdacs/")) return;                                // ciclones: siempre los últimos
   if (req.mode === "navigate") {                                              // la página: nueva si hay red
-    e.respondWith(fetch(req).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put("./", cp)); return r; })
+    // (solo una respuesta buena sustituye a la guardada: un 404/500 de un momento no deja la app sin abrir offline)
+    e.respondWith(fetch(req).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put("./", cp)); } return r; })
       .catch(() => caches.match("./").then((r) => r || caches.match(req))));
     return;
   }
